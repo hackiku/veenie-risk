@@ -1,0 +1,60 @@
+// engine/src/distributions/discrete-uniform.ts
+import type { DistributionDef, Point, RngFn } from '../types';
+
+export function sampleDiscreteUniform(min: number, max: number, rng: RngFn): number {
+	const lo = Math.ceil(min);
+	const hi = Math.floor(max);
+	if (lo > hi) return lo;
+	return Math.floor(rng() * (hi - lo + 1)) + lo;
+}
+
+export function discreteUniformPMF(k: number, min: number, max: number): number {
+	const lo = Math.ceil(min);
+	const hi = Math.floor(max);
+	const n = hi - lo + 1;
+	if (n <= 0) return 0;
+	return Number.isInteger(k) && k >= lo && k <= hi ? 1 / n : 0;
+}
+
+export function discreteUniformCurvePoints(min: number, max: number): Point[] {
+	const lo = Math.ceil(min);
+	const hi = Math.floor(max);
+	const n = hi - lo + 1;
+	if (n <= 0) return [];
+	const p = 1 / n;
+	const points: Point[] = [];
+	for (let k = lo; k <= hi; k++) {
+		points.push({ x: k - 0.4, y: 0 });
+		points.push({ x: k - 0.4, y: p });
+		points.push({ x: k + 0.4, y: p });
+		points.push({ x: k + 0.4, y: 0 });
+	}
+	return points;
+}
+
+export const discreteUniformDef: DistributionDef = {
+	id: 'discrete-uniform',
+	label: 'Discrete Uniform',
+	tier: 'free',
+	hint: 'Equal probability for each whole number in the range. Good for headcount, unit counts, or any integer quantity.',
+	params: [
+		{ key: 'min', label: 'Min', default: base => Math.floor(base * 0.8), format: 'integer' },
+		{ key: 'max', label: 'Max', default: base => Math.ceil(base * 1.2), format: 'integer' },
+	],
+	sample(params, base, rng) {
+		return sampleDiscreteUniform(params.min ?? Math.floor(base * 0.8), params.max ?? Math.ceil(base * 1.2), rng);
+	},
+	pdf(x, params, base) {
+		return discreteUniformPMF(Math.round(x), params.min ?? Math.floor(base * 0.8), params.max ?? Math.ceil(base * 1.2));
+	},
+	curve(params, base) {
+		return discreteUniformCurvePoints(params.min ?? Math.floor(base * 0.8), params.max ?? Math.ceil(base * 1.2));
+	},
+	// NEW: Map continuous probability to discrete buckets
+	icdf(p, params, base) {
+		const min = Math.ceil(params.min ?? Math.floor(base * 0.8));
+		const max = Math.floor(params.max ?? Math.ceil(base * 1.2));
+		const n = max - min + 1;
+		return Math.min(max, Math.floor(min + p * n));
+	}
+};

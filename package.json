@@ -1,0 +1,26 @@
+{
+  "name": "@veenie/risk",
+  "version": "0.1.0",
+  "description": "Monte Carlo Risk Simulation & Statistics Engine",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "bin": {
+    "risk": "./dist/cli.js"
+  },
+  "scripts": {
+    "dev": "tsup --watch",
+    "build": "tsup",
+    "prepublishOnly": "bun run build"
+  },
+  "author": "Veenie Aerospace",
+  "license": "MIT"
+}

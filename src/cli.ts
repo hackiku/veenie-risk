@@ -12,24 +12,37 @@ const { values } = parseArgs({
 		base: { type: 'string', default: '100' },
 		seed: { type: 'string', default: '' },
 		json: { type: 'boolean', default: false },
+		// Explicitly define distribution params so parseArgs expects values for them
+		spread: { type: 'string' },
+		min: { type: 'string' },
+		max: { type: 'string' },
+		mode: { type: 'string' },
+		lambda: { type: 'string' },
+		p: { type: 'string' },
+		center: { type: 'string' },
+		concentration: { type: 'string' },
 	},
 	strict: false,
 	allowPositionals: true,
 });
 
-const nSims = parseInt(values.sims!, 10);
-const base = parseFloat(values.base!);
-const distId = values.dist!;
+const nSims = parseInt(values.sims as string, 10);
+const base = parseFloat(values.base as string);
+const distId = values.dist as string;
+const seedStr = (values.seed as string) || '';
+
 const dist = getDist(distId);
 
-// Build default params, override with matching CLI args (e.g. --min 80 --max 120)
+// Build default params, override with matching CLI args
 const params = Object.fromEntries(dist.params.map(p => [p.key, p.default(base)]));
 for (const p of dist.params) {
-	if (values[p.key] !== undefined) params[p.key] = parseFloat(values[p.key] as string);
+	if (values[p.key] !== undefined) {
+		params[p.key] = parseFloat(values[p.key] as string);
+	}
 }
 
 const t0 = performance.now();
-const samplesMatrix = generateCorrelatedSamples(nSims, [{ distId, base, params }], undefined, values.seed);
+const samplesMatrix = generateCorrelatedSamples(nSims, [{ distId, base, params }], undefined, seedStr);
 const samples = samplesMatrix.map(row => row[0]);
 const stats = computeStats(samples);
 const dt = performance.now() - t0;

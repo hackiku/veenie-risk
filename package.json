@@ -22,5 +22,8 @@
     "prepublishOnly": "bun run build"
   },
   "author": "Veenie Aerospace",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "vitest": "^4.1.9"
+  }
 }

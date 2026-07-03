@@ -1,4 +1,4 @@
-// src/engine/simulation/cholesky.ts
+// src/simulation/cholesky.ts
 
 /**
  * Performs Cholesky decomposition on a positive-definite correlation matrix.
@@ -26,4 +26,53 @@ export function cholesky(matrix: number[][]): number[][] | null {
 		}
 	}
 	return L;
+}
+
+/** True iff the matrix admits a Cholesky factorization. */
+export function isPositiveDefinite(matrix: number[][]): boolean {
+	return cholesky(matrix) !== null;
+}
+
+export interface CholeskyRepairResult {
+	L: number[][] | null;
+	/** Shrinkage λ applied: C' = (1−λ)·C + λ·I. 0 means no repair was needed. */
+	shrinkage: number;
+}
+
+/**
+ * Cholesky with automatic repair. If the user-entered correlation matrix is
+ * not positive-definite (a very common state when hand-editing pairwise
+ * correlations), shrink it toward the identity — C' = (1−λ)C + λI — with
+ * progressively larger λ until it factors. This preserves the SIGN and
+ * relative ordering of every correlation while making the matrix feasible,
+ * which beats silently dropping correlation entirely.
+ */
+export function choleskyWithRepair(matrix: number[][]): CholeskyRepairResult {
+	const direct = cholesky(matrix);
+	if (direct) return { L: direct, shrinkage: 0 };
+
+	const n = matrix.length;
+	const lambdas = [1e-10, 1e-8, 1e-6, 1e-4, 1e-3, 0.01, 0.05, 0.1, 0.2, 0.35, 0.5];
+	for (const lam of lambdas) {
+		const repaired: number[][] = Array.from({ length: n }, (_, i) =>
+			Array.from({ length: n }, (_, j) =>
+				i === j ? 1 : (1 - lam) * matrix[i][j]
+			)
+		);
+		const L = cholesky(repaired);
+		if (L) return { L, shrinkage: lam };
+	}
+	return { L: null, shrinkage: 1 };
+}
+
+/** Forward substitution: solve L·x = b for lower-triangular L. */
+export function forwardSolve(L: number[][], b: Float64Array | number[]): Float64Array {
+	const n = L.length;
+	const x = new Float64Array(n);
+	for (let i = 0; i < n; i++) {
+		let sum = b[i];
+		for (let k = 0; k < i; k++) sum -= L[i][k] * x[k];
+		x[i] = sum / L[i][i];
+	}
+	return x;
 }

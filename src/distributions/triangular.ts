@@ -1,4 +1,4 @@
-// engine/src/distributions/triangular.ts
+// src/distributions/triangular.ts
 import type { DistributionDef, Point, RngFn } from '../types';
 
 export function sampleTriangular(min: number, mode: number, max: number, rng: RngFn): number {
@@ -20,6 +20,26 @@ export function triangularPDF(x: number, min: number, mode: number, max: number)
 	return (2 * (max - x)) / (range * (max - mode));
 }
 
+export function triangularCDF(x: number, min: number, mode: number, max: number): number {
+	if (min >= max) return x >= mode ? 1 : 0;
+	if (x <= min) return 0;
+	if (x >= max) return 1;
+	const range = max - min;
+	if (x <= mode) {
+		const d = mode - min;
+		return d === 0 ? (x - min) ** 2 / (range * 1e-12) : (x - min) ** 2 / (range * d);
+	}
+	const d = max - mode;
+	return d === 0 ? 1 : 1 - (max - x) ** 2 / (range * d);
+}
+
+export function triangularICDF(p: number, min: number, mode: number, max: number): number {
+	if (min >= max) return mode;
+	const F = (mode - min) / (max - min);
+	if (p < F) return min + Math.sqrt(p * (max - min) * (mode - min));
+	return max - Math.sqrt((1 - p) * (max - min) * (max - mode));
+}
+
 export function triangularCurvePoints(min: number, mode: number, max: number): Point[] {
 	return [
 		{ x: min, y: 0 },
@@ -34,51 +54,23 @@ export const triangularDef: DistributionDef = {
 	tier: 'free',
 	hint: 'Set min / likely / max. Great for project estimates and ranges you can reason about.',
 	params: [
-		{
-			key: 'min',
-			label: 'Min',
-			hint: 'Pessimistic lower bound',
-			default: base => base * 0.7,
-			format: 'absolute',
-		},
-		{
-			key: 'mode',
-			label: 'Likely',
-			hint: 'Most probable value',
-			default: base => base,
-			format: 'absolute',
-		},
-		{
-			key: 'max',
-			label: 'Max',
-			hint: 'Optimistic upper bound',
-			default: base => base * 1.3,
-			format: 'absolute',
-		},
+		{ key: 'min', label: 'Min', hint: 'Pessimistic lower bound', default: base => base * 0.7, format: 'absolute' },
+		{ key: 'mode', label: 'Likely', hint: 'Most probable value', default: base => base, format: 'absolute' },
+		{ key: 'max', label: 'Max', hint: 'Optimistic upper bound', default: base => base * 1.3, format: 'absolute' },
 	],
 	sample(params, base, rng) {
-		const min = params.min ?? base * 0.7;
-		const mode = params.mode ?? base;
-		const max = params.max ?? base * 1.3;
-		return sampleTriangular(min, mode, max, rng);
+		return sampleTriangular(params.min ?? base * 0.7, params.mode ?? base, params.max ?? base * 1.3, rng);
 	},
 	pdf(x, params, base) {
 		return triangularPDF(x, params.min ?? base * 0.7, params.mode ?? base, params.max ?? base * 1.3);
+	},
+	cdf(x, params, base) {
+		return triangularCDF(x, params.min ?? base * 0.7, params.mode ?? base, params.max ?? base * 1.3);
 	},
 	curve(params, base) {
 		return triangularCurvePoints(params.min ?? base * 0.7, params.mode ?? base, params.max ?? base * 1.3);
 	},
 	icdf(p, params, base) {
-		const min = params.min ?? base * 0.7;
-		const mode = params.mode ?? base;
-		const max = params.max ?? base * 1.3;
-		if (min >= max) return mode;
-
-		const F = (mode - min) / (max - min);
-		if (p < F) {
-			return min + Math.sqrt(p * (max - min) * (mode - min));
-		} else {
-			return max - Math.sqrt((1 - p) * (max - min) * (max - mode));
-		}
+		return triangularICDF(p, params.min ?? base * 0.7, params.mode ?? base, params.max ?? base * 1.3);
 	},
 };

@@ -1,4 +1,4 @@
-// engine/src/distributions/registry.ts
+// src/distributions/registry.ts
 //
 // THE central file for distribution registration.
 // Adding a new distribution = one new import + one array entry. Nothing else changes.
@@ -14,8 +14,16 @@ import { discreteUniformDef } from './discrete-uniform';
 import { lognormalDef } from './lognormal';
 import { pertDef } from './pert';
 import { betaDef } from './beta';
+import { gammaDef } from './gamma';
+import { weibullDef } from './weibull';
+import { exponentialDef } from './exponential';
+import { studentTDef } from './student-t';
+import { paretoDef } from './pareto';
 import { poissonDef } from './poisson';
+import { binomialDef } from './binomial';
 import { bernoulliDef } from './bernoulli';
+import { geometricDef } from './geometric';
+import { negBinomialDef } from './negative-binomial';
 
 /**
  * Ordered registry of all distributions.
@@ -28,12 +36,22 @@ export const DISTRIBUTIONS: DistributionDef[] = [
 	uniformDef,
 	discreteUniformDef,
 
-	// ── Pro ───────────────────────────────────────────────────────────────────
+	// ── Pro: continuous ───────────────────────────────────────────────────────
 	lognormalDef,
 	pertDef,
 	betaDef,
+	gammaDef,
+	weibullDef,
+	exponentialDef,
+	studentTDef,
+	paretoDef,
+
+	// ── Pro: discrete ─────────────────────────────────────────────────────────
 	poissonDef,
+	binomialDef,
 	bernoulliDef,
+	geometricDef,
+	negBinomialDef,
 ];
 
 /**

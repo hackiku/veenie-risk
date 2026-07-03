@@ -1,5 +1,6 @@
-// engine/src/distributions/poisson.ts
+// src/distributions/poisson.ts
 import type { DistributionDef, Point, RngFn } from '../types';
+import { gammaQ, discreteICDFSearch } from '../math/special';
 
 export function samplePoisson(lambda: number, rng: RngFn): number {
 	if (lambda <= 0) return 0;
@@ -9,6 +10,7 @@ export function samplePoisson(lambda: number, rng: RngFn): number {
 		do { k++; p *= rng(); } while (p > L);
 		return k - 1;
 	}
+	// Atkinson's rejection method for large lambda
 	const c = 0.767 - 3.36 / lambda;
 	const beta = Math.PI / Math.sqrt(3 * lambda);
 	const alpha = beta * lambda;
@@ -41,34 +43,44 @@ export function poissonPMF(k: number, lambda: number): number {
 	return Math.exp(k * Math.log(lambda) - lambda - logFactorial(k));
 }
 
+/**
+ * Exact Poisson CDF via the incomplete-gamma identity:
+ *   P(X ≤ k) = Q(k+1, λ)
+ * Machine precision for ANY λ — no underflow at large λ (the old cumulative
+ * PMF summation started from exp(−λ), which is 0 in doubles for λ > ~745).
+ */
+export function poissonCDF(x: number, lambda: number): number {
+	const k = Math.floor(x);
+	if (k < 0) return 0;
+	if (lambda <= 0) return 1;
+	return gammaQ(k + 1, lambda);
+}
+
 export function poissonCurvePoints(lambda: number): Point[] {
 	const kMax = Math.ceil(lambda + 4 * Math.sqrt(lambda) + 2);
 	return Array.from({ length: kMax + 1 }, (_, k) => ({ x: k, y: poissonPMF(k, lambda) }));
+}
+
+/** Poisson quantile: binary search on the exact CDF. Robust for any λ. */
+export function poissonICDF(p: number, lambda: number): number {
+	if (lambda <= 0 || p <= 0) return 0;
+	if (p >= 1) return Infinity;
+	const hi = Math.ceil(lambda + 12 * Math.sqrt(lambda) + 20);
+	return discreteICDFSearch(k => poissonCDF(k, lambda), p, 0, hi);
 }
 
 export const poissonDef: DistributionDef = {
 	id: 'poisson',
 	label: 'Poisson',
 	tier: 'pro',
+	discrete: true,
 	hint: 'Integer count of events per period. Good for support tickets, customer arrivals, defects.',
 	params: [
 		{ key: 'lambda', label: 'λ (rate)', default: base => Math.max(1, Math.round(base)), min: 0.1, step: 0.5, format: 'absolute' },
 	],
 	sample(params, base, rng) { return samplePoisson(params.lambda ?? Math.max(1, base), rng); },
 	pdf(x, params, base) { return poissonPMF(Math.round(x), params.lambda ?? Math.max(1, base)); },
+	cdf(x, params, base) { return poissonCDF(x, params.lambda ?? Math.max(1, base)); },
 	curve(params, base) { return poissonCurvePoints(params.lambda ?? Math.max(1, base)); },
-	// NEW: Poisson ICDF via Cumulative PMF addition
-	icdf(p, params, base) {
-		const lambda = params.lambda ?? Math.max(1, base);
-		let k = 0;
-		let pmf = Math.exp(-lambda);
-		let cdf = pmf;
-		// Advance k until the cumulative probability exceeds our target p
-		while (cdf < p && k < 100000) { // arbitrary safeguard
-			k++;
-			pmf *= lambda / k;
-			cdf += pmf;
-		}
-		return k;
-	}
+	icdf(p, params, base) { return poissonICDF(p, params.lambda ?? Math.max(1, base)); },
 };

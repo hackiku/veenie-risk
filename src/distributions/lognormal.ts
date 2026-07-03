@@ -1,33 +1,36 @@
-// engine/src/distributions/lognormal.ts
+// src/distributions/lognormal.ts
 import type { DistributionDef, Point, RngFn } from '../types';
-import { sampleNormal, normalICDF } from './normal';
+import { sampleNormal, normalICDF, normalCDF } from './normal';
+
+function muSigma(mean: number, std: number) {
+	const cv = std / mean;
+	const sigma2 = Math.log(1 + cv * cv);
+	return { mu: Math.log(mean) - sigma2 / 2, sigma: Math.sqrt(sigma2) };
+}
 
 export function sampleLogNormal(mean: number, std: number, rng: RngFn): number {
 	if (mean <= 0) return 0;
-	const cv = std / mean;
-	const sigma2 = Math.log(1 + cv * cv);
-	const mu = Math.log(mean) - sigma2 / 2;
-	const z = sampleNormal(0, 1, rng);
-	return Math.exp(mu + Math.sqrt(sigma2) * z);
+	const { mu, sigma } = muSigma(mean, std);
+	return Math.exp(mu + sigma * sampleNormal(0, 1, rng));
 }
 
 export function logNormalPDF(x: number, mean: number, std: number): number {
 	if (x <= 0 || mean <= 0) return 0;
-	const cv = std / mean;
-	const sigma2 = Math.log(1 + cv * cv);
-	const mu = Math.log(mean) - sigma2 / 2;
-	const sigma = Math.sqrt(sigma2);
+	const { mu, sigma } = muSigma(mean, std);
 	const lnx = Math.log(x);
 	return Math.exp(-0.5 * ((lnx - mu) / sigma) ** 2) / (x * sigma * Math.sqrt(2 * Math.PI));
 }
 
+export function logNormalCDF(x: number, mean: number, std: number): number {
+	if (x <= 0 || mean <= 0) return 0;
+	const { mu, sigma } = muSigma(mean, std);
+	return normalCDF(Math.log(x), mu, sigma);
+}
+
 export function logNormalICDF(p: number, mean: number, std: number): number {
 	if (mean <= 0) return 0;
-	const cv = std / mean;
-	const sigma2 = Math.log(1 + cv * cv);
-	const mu = Math.log(mean) - sigma2 / 2;
-	const z = normalICDF(p, 0, 1);
-	return Math.exp(mu + Math.sqrt(sigma2) * z);
+	const { mu, sigma } = muSigma(mean, std);
+	return Math.exp(mu + sigma * normalICDF(p, 0, 1));
 }
 
 export function logNormalCurvePoints(mean: number, std: number, n = 60): Point[] {
@@ -57,11 +60,13 @@ export const lognormalDef: DistributionDef = {
 		},
 	],
 	sample(params, base, rng) {
-		const std = base * (params.spread ?? 0.3);
-		return sampleLogNormal(base, std, rng);
+		return sampleLogNormal(base, base * (params.spread ?? 0.3), rng);
 	},
 	pdf(x, params, base) {
 		return logNormalPDF(x, base, base * (params.spread ?? 0.3));
+	},
+	cdf(x, params, base) {
+		return logNormalCDF(x, base, base * (params.spread ?? 0.3));
 	},
 	curve(params, base) {
 		return logNormalCurvePoints(base, base * (params.spread ?? 0.3));

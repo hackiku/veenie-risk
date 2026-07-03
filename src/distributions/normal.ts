@@ -1,60 +1,82 @@
-// engine/src/distributions/normal.ts
+// src/distributions/normal.ts
 import type { DistributionDef, Point, RngFn } from '../types';
+import { erfc, SQRT_2PI } from '../math/special';
 
-let nextZ: number | null = null;
-export function resetNormalCache() { nextZ = null; }
+/**
+ * @deprecated No-op. The old module-level Box–Muller cache was removed:
+ * it leaked state between independent RNG streams, so the first sample of a
+ * new seeded run could depend on the PREVIOUS run — a reproducibility bug.
+ * Kept as a no-op so existing app code doesn't break.
+ */
+export function resetNormalCache(): void { /* no-op */ }
 
+/**
+ * Marsaglia polar method — stateless. Consumes a variable number of
+ * uniforms (avg ~2.55) but never caches across calls, so every seeded
+ * run is fully reproducible regardless of what ran before it.
+ */
 export function sampleNormal(mean: number, std: number, rng: RngFn): number {
-	if (nextZ !== null) {
-		const z = nextZ; nextZ = null;
-		return mean + z * std;
-	}
-	let u, v, s;
+	let u: number, v: number, s: number;
 	do {
 		u = 2.0 * rng() - 1.0;
 		v = 2.0 * rng() - 1.0;
 		s = u * u + v * v;
 	} while (s >= 1.0 || s === 0);
-	const mul = Math.sqrt(-2.0 * Math.log(s) / s);
-	nextZ = v * mul;
-	return mean + u * mul;
+	return mean + u * Math.sqrt((-2.0 * Math.log(s)) / s) * std;
 }
 
 export function normalPDF(x: number, mean: number, std: number): number {
 	if (std <= 0) return x === mean ? 1 : 0;
 	const z = (x - mean) / std;
-	return Math.exp(-0.5 * z * z) / (std * Math.sqrt(2 * Math.PI));
+	return Math.exp(-0.5 * z * z) / (std * SQRT_2PI);
 }
 
-// CDF: Error Function approximation (accurate to 1e-7)
+/**
+ * Normal CDF via the complementary error function (incomplete gamma route).
+ * Machine precision everywhere, including deep tails (|z| > 8), where the
+ * old Zelen–Severo polynomial (≈1e-7 absolute) lost all relative accuracy.
+ */
 export function normalCDF(x: number, mean: number, std: number): number {
+	if (std <= 0) return x < mean ? 0 : 1;
 	const z = (x - mean) / std;
-	const t = 1 / (1 + 0.2316419 * Math.abs(z));
-	const d = 0.3989423 * Math.exp(-z * z / 2);
-	const prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-	if (z > 0) return 1 - prob;
-	return prob;
+	return 0.5 * erfc(-z / Math.SQRT2);
 }
 
-// ICDF: Peter Acklam's Approximation
+/**
+ * Normal quantile: Peter Acklam's rational approximation (|rel err| < 1.15e-9)
+ * followed by one Halley refinement against the machine-precision CDF —
+ * final accuracy is at the double-precision limit.
+ */
 export function normalICDF(p: number, mean: number, std: number): number {
+	if (Number.isNaN(p)) return NaN;
+	if (p <= 0) return -Infinity;
+	if (p >= 1) return Infinity;
+
 	const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
 	const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
 	const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
 	const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
-	const p_low = 0.02425; const p_high = 1 - p_low;
-	let z = 0;
+	const p_low = 0.02425;
+	const p_high = 1 - p_low;
+	let z: number;
 
 	if (p < p_low) {
 		const q = Math.sqrt(-2 * Math.log(p));
 		z = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
 	} else if (p <= p_high) {
-		const q = p - 0.5; const r = q * q;
+		const q = p - 0.5;
+		const r = q * q;
 		z = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
 	} else {
 		const q = Math.sqrt(-2 * Math.log(1 - p));
 		z = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
 	}
+
+	// One Halley step: pushes 1e-9 → machine precision.
+	const e = 0.5 * erfc(-z / Math.SQRT2) - p;
+	const u = e * SQRT_2PI * Math.exp((z * z) / 2);
+	z = z - u / (1 + (z * u) / 2);
+
 	return mean + z * std;
 }
 
@@ -84,11 +106,13 @@ export const normalDef: DistributionDef = {
 		},
 	],
 	sample(params, base, rng) {
-		const std = base * (params.spread ?? 0.1);
-		return sampleNormal(base, std, rng);
+		return sampleNormal(base, base * (params.spread ?? 0.1), rng);
 	},
 	pdf(x, params, base) {
 		return normalPDF(x, base, base * (params.spread ?? 0.1));
+	},
+	cdf(x, params, base) {
+		return normalCDF(x, base, base * (params.spread ?? 0.1));
 	},
 	curve(params, base) {
 		return normalCurvePoints(base, base * (params.spread ?? 0.1));

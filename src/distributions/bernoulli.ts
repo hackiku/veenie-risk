@@ -1,4 +1,4 @@
-// engine/src/distributions/bernoulli.ts
+// src/distributions/bernoulli.ts
 import type { DistributionDef, Point, RngFn } from '../types';
 
 export function sampleBernoulli(p: number, rng: RngFn): number {
@@ -11,6 +11,12 @@ export function bernoulliPMF(k: number, p: number): number {
 	return 0;
 }
 
+export function bernoulliCDF(x: number, p: number): number {
+	if (x < 0) return 0;
+	if (x < 1) return 1 - p;
+	return 1;
+}
+
 export function bernoulliCurvePoints(p: number): Point[] {
 	return [
 		{ x: 0, y: 1 - p },
@@ -18,17 +24,22 @@ export function bernoulliCurvePoints(p: number): Point[] {
 	];
 }
 
+function clampP(v: number): number {
+	return Math.max(0.01, Math.min(0.99, v));
+}
+
 export const bernoulliDef: DistributionDef = {
 	id: 'bernoulli',
 	label: 'Bernoulli',
 	tier: 'pro',
+	discrete: true,
 	hint: 'Binary: 1 (success) or 0 (failure). Model yes/no events — deal closes, churn, feature launches.',
 	params: [
 		{
 			key: 'p',
 			label: 'Probability',
 			hint: 'Chance of success (returning 1). E.g. 0.3 = 30% chance.',
-			default: base => Math.max(0.01, Math.min(0.99, base)),
+			default: base => clampP(base),
 			min: 0.01,
 			max: 0.99,
 			step: 0.01,
@@ -36,18 +47,19 @@ export const bernoulliDef: DistributionDef = {
 		},
 	],
 	sample(params, base, rng) {
-		return sampleBernoulli(params.p ?? Math.max(0.01, Math.min(0.99, base)), rng);
+		return sampleBernoulli(params.p ?? clampP(base), rng);
 	},
 	pdf(x, params, base) {
-		return bernoulliPMF(Math.round(x), params.p ?? Math.max(0.01, Math.min(0.99, base)));
+		return bernoulliPMF(Math.round(x), params.p ?? clampP(base));
+	},
+	cdf(x, params, base) {
+		return bernoulliCDF(Math.floor(x), params.p ?? clampP(base));
 	},
 	curve(params, base) {
-		return bernoulliCurvePoints(params.p ?? Math.max(0.01, Math.min(0.99, base)));
+		return bernoulliCurvePoints(params.p ?? clampP(base));
 	},
-	// NEW: Inverse CDF. 
-	// If the random probability is lower than the failure rate (1 - p), return 0. Else return 1.
 	icdf(p, params, base) {
-		const probSuccess = params.p ?? Math.max(0.01, Math.min(0.99, base));
-		return p <= (1 - probSuccess) ? 0 : 1;
-	}
+		const probSuccess = params.p ?? clampP(base);
+		return p <= 1 - probSuccess ? 0 : 1;
+	},
 };

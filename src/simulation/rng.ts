@@ -1,4 +1,4 @@
-// engine/src/rng.ts
+// src/simulation/rng.ts
 // Mulberry32 seeded PRNG + string-to-seed hash.
 // All distribution sample() functions receive an RngFn — never call Math.random() directly.
 

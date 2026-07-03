@@ -11,6 +11,7 @@ const { values } = parseArgs({
 		dist: { type: 'string', default: 'normal' },
 		base: { type: 'string', default: '100' },
 		seed: { type: 'string', default: '' },
+		method: { type: 'string', default: 'random' }, // 'random' | 'lhs'
 		json: { type: 'boolean', default: false },
 		// Explicitly define distribution params so parseArgs expects values for them
 		spread: { type: 'string' },
@@ -21,6 +22,12 @@ const { values } = parseArgs({
 		p: { type: 'string' },
 		center: { type: 'string' },
 		concentration: { type: 'string' },
+		mean: { type: 'string' },
+		shape: { type: 'string' },
+		df: { type: 'string' },
+		alpha: { type: 'string' },
+		n: { type: 'string' },
+		r: { type: 'string' },
 	},
 	strict: false,
 	allowPositionals: true,
@@ -30,6 +37,7 @@ const nSims = parseInt(values.sims as string, 10);
 const base = parseFloat(values.base as string);
 const distId = values.dist as string;
 const seedStr = (values.seed as string) || '';
+const method = (values.method as string) === 'lhs' ? 'lhs' : 'random';
 
 const dist = getDist(distId);
 
@@ -42,7 +50,13 @@ for (const p of dist.params) {
 }
 
 const t0 = performance.now();
-const samplesMatrix = generateCorrelatedSamples(nSims, [{ distId, base, params }], undefined, seedStr);
+const samplesMatrix = generateCorrelatedSamples(
+	nSims,
+	[{ distId, base, params }],
+	undefined,
+	seedStr,
+	{ method }
+);
 const samples = samplesMatrix.map(row => row[0]);
 const stats = computeStats(samples);
 const dt = performance.now() - t0;
@@ -53,7 +67,7 @@ if (values.json) {
 }
 
 console.log(`\n=== @veenie/risk Engine ===`);
-console.log(`Simulations : ${nSims.toLocaleString()}`);
+console.log(`Simulations : ${nSims.toLocaleString()} (${method === 'lhs' ? 'Latin Hypercube' : 'Monte Carlo'})`);
 console.log(`Distribution: ${dist.label} (Base: ${base})`);
 console.log(`Params      : ${JSON.stringify(params)}`);
 console.log(`Time        : ${dt.toFixed(2)}ms`);

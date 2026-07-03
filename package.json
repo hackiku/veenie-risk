@@ -1,11 +1,12 @@
 {
   "name": "@veenie/risk",
-  "version": "0.1.0",
-  "description": "Monte Carlo Risk Simulation & Statistics Engine",
+  "version": "0.2.0",
+  "description": "Monte Carlo & Latin Hypercube Risk Simulation Engine — 17 distributions, Iman-Conover correlation, machine-precision quantiles",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -16,14 +17,22 @@
   "bin": {
     "risk": "./dist/cli.js"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "tsup --watch",
     "build": "tsup",
-    "prepublishOnly": "bun run build"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "bun run typecheck && bun run test && bun run build"
   },
   "author": "Veenie Aerospace",
   "license": "MIT",
-  "dependencies": {
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
     "vitest": "^4.1.9"
   }
 }

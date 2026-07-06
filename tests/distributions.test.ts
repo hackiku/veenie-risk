@@ -14,6 +14,7 @@ import { getDist, DISTRIBUTIONS, defaultParams } from '../src/distributions/regi
 import { makeRng } from '../src/simulation/rng';
 import { mean, stdDev } from '../src/simulation/statistics';
 import type { InputParams } from '../src/types';
+import { studentTCDF, studentTICDF } from '../src/distributions/student-t';
 
 interface Case {
 	distId: string;
@@ -215,7 +216,7 @@ describe('regressions & hardening', () => {
 	it('Student-t CDF matches the Cauchy closed form at ν=1', () => {
 		const dist = getDist('student-t');
 		// standard: base 0 impossible with scale=base·spread → test raw helper
-		const { studentTCDF } = require('../src/distributions/student-t');
+		// const { studentTCDF } = require('../src/distributions/student-t');
 		for (const t of [-3, -1, 0, 0.5, 1, 2, 10]) {
 			expect(studentTCDF(t, 1)).toBeCloseTo(0.5 + Math.atan(t) / Math.PI, 10);
 		}
@@ -223,7 +224,7 @@ describe('regressions & hardening', () => {
 	});
 
 	it('Student-t ICDF matches published critical values', () => {
-		const { studentTICDF } = require('../src/distributions/student-t');
+		// const { studentTICDF } = require('../src/distributions/student-t');
 		expect(studentTICDF(0.975, 10)).toBeCloseTo(2.2281388519649385, 8);
 		expect(studentTICDF(0.95, 5)).toBeCloseTo(2.015048372669157, 8);
 		expect(studentTICDF(0.5, 7)).toBe(0);

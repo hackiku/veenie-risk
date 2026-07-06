@@ -15,6 +15,8 @@ import {
 	cholesky,
 	generateCorrelatedSamples
 } from '../src/index';
+import type { NortaVariable } from '../src/index';
+
 
 // ── 1. RNG Reproducibility ────────────────────────────────────────────────────
 
@@ -179,10 +181,10 @@ describe('Cholesky & NORTA', () => {
 	});
 
 	it('generateCorrelatedSamples returns correct shape matrix', () => {
-		const variables = [
+		const variables: NortaVariable[] = [
 			{ distId: 'normal', base: 100, params: { spread: 0.1 } },
 			{ distId: 'uniform', base: 50, params: { min: 40, max: 60 } }
-		];
+		];		
 		const matrix = [
 			[1.0, 0.8],
 			[0.8, 1.0]

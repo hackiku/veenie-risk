@@ -15,7 +15,7 @@
     }
   },
   "bin": {
-    "risk": "./dist/cli.js"
+    "risk": "dist/cli.js"
   },
   "files": [
     "dist"

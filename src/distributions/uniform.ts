@@ -1,23 +1,34 @@
 // src/distributions/uniform.ts
-import type { DistributionDef, Point, RngFn } from '../types';
+import type { DistributionDef, InputParams, Point, RngFn } from '../types';
+import { orderedRange, lowerOf, upperOf } from './range';
 
-export function sampleUniform(min: number, max: number, rng: RngFn): number {
+export function sampleUniform(a: number, b: number, rng: RngFn): number {
+	const [min, max] = orderedRange(a, b);
 	return min + rng() * (max - min);
 }
 
-export function uniformPDF(x: number, min: number, max: number): number {
+export function uniformPDF(x: number, a: number, b: number): number {
+	const [min, max] = orderedRange(a, b);
 	if (max <= min) return 0;
 	return (x >= min && x <= max) ? 1 / (max - min) : 0;
 }
 
-export function uniformCDF(x: number, min: number, max: number): number {
+export function uniformCDF(x: number, a: number, b: number): number {
+	const [min, max] = orderedRange(a, b);
 	if (max <= min) return x >= min ? 1 : 0;
 	if (x <= min) return 0;
 	if (x >= max) return 1;
 	return (x - min) / (max - min);
 }
 
-export function uniformCurvePoints(min: number, max: number): Point[] {
+/** Uniform quantile; bounds may be given in either order. */
+export function uniformICDF(p: number, a: number, b: number): number {
+	const [min, max] = orderedRange(a, b);
+	return min + p * (max - min);
+}
+
+export function uniformCurvePoints(a: number, b: number): Point[] {
+	const [min, max] = orderedRange(a, b);
 	const h = uniformPDF(min, min, max);
 	const pad = (max - min) * 0.05;
 	return [
@@ -30,30 +41,32 @@ export function uniformCurvePoints(min: number, max: number): Point[] {
 	];
 }
 
+function bounds(params: InputParams, base: number): [number, number] {
+	return orderedRange(params.min ?? lowerOf(base, 0.8, 1.2), params.max ?? upperOf(base, 0.8, 1.2));
+}
+
 export const uniformDef: DistributionDef = {
 	id: 'uniform',
 	label: 'Uniform',
 	tier: 'free',
 	hint: 'Equal probability across a range. Good for total unknowns and regulatory ranges.',
 	params: [
-		{ key: 'min', label: 'Min', hint: 'Lower bound (inclusive)', default: base => base * 0.8, format: 'absolute' },
-		{ key: 'max', label: 'Max', hint: 'Upper bound (inclusive)', default: base => base * 1.2, format: 'absolute' },
+		{ key: 'min', label: 'Min', hint: 'Lower bound (inclusive)', default: base => lowerOf(base, 0.8, 1.2), format: 'absolute' },
+		{ key: 'max', label: 'Max', hint: 'Upper bound (inclusive)', default: base => upperOf(base, 0.8, 1.2), format: 'absolute' },
 	],
 	sample(params, base, rng) {
-		return sampleUniform(params.min ?? base * 0.8, params.max ?? base * 1.2, rng);
+		return sampleUniform(...bounds(params, base), rng);
 	},
 	pdf(x, params, base) {
-		return uniformPDF(x, params.min ?? base * 0.8, params.max ?? base * 1.2);
+		return uniformPDF(x, ...bounds(params, base));
 	},
 	cdf(x, params, base) {
-		return uniformCDF(x, params.min ?? base * 0.8, params.max ?? base * 1.2);
+		return uniformCDF(x, ...bounds(params, base));
 	},
 	curve(params, base) {
-		return uniformCurvePoints(params.min ?? base * 0.8, params.max ?? base * 1.2);
+		return uniformCurvePoints(...bounds(params, base));
 	},
 	icdf(p, params, base) {
-		const min = params.min ?? base * 0.8;
-		const max = params.max ?? base * 1.2;
-		return min + p * (max - min);
+		return uniformICDF(p, ...bounds(params, base));
 	},
 };

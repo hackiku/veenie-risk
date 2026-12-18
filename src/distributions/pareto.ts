@@ -5,8 +5,12 @@
 // NOTE: variance is infinite for α ≤ 2, mean infinite for α ≤ 1.
 import type { DistributionDef, Point, RngFn } from '../types';
 
+/** Smallest α accepted by the base-anchored def (mean is infinite at α ≤ 1). */
+const MIN_ALPHA = 1.0001;
+const tailAlpha = (alpha: number | undefined) => Math.max(MIN_ALPHA, alpha ?? 3);
+
 export function paretoXmForMean(mean: number, alpha: number): number {
-	const a = Math.max(1.0001, alpha);
+	const a = Math.max(MIN_ALPHA, alpha);
 	return mean * (a - 1) / a;
 }
 
@@ -49,27 +53,27 @@ export const paretoDef: DistributionDef = {
 	],
 	sample(params, base, rng) {
 		if (base <= 0) return 0;
-		const a = params.alpha ?? 3;
+		const a = tailAlpha(params.alpha);
 		return sampleParetoRaw(paretoXmForMean(base, a), a, rng);
 	},
 	pdf(x, params, base) {
 		if (base <= 0) return 0;
-		const a = params.alpha ?? 3;
+		const a = tailAlpha(params.alpha);
 		return paretoPDF(x, paretoXmForMean(base, a), a);
 	},
 	cdf(x, params, base) {
 		if (base <= 0) return x >= 0 ? 1 : 0;
-		const a = params.alpha ?? 3;
+		const a = tailAlpha(params.alpha);
 		return paretoCDF(x, paretoXmForMean(base, a), a);
 	},
 	curve(params, base) {
 		if (base <= 0) return [];
-		const a = params.alpha ?? 3;
+		const a = tailAlpha(params.alpha);
 		return paretoCurvePoints(paretoXmForMean(base, a), a);
 	},
 	icdf(p, params, base) {
 		if (base <= 0) return 0;
-		const a = params.alpha ?? 3;
+		const a = tailAlpha(params.alpha);
 		return paretoICDF(p, paretoXmForMean(base, a), a);
 	},
 };

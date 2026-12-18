@@ -1,7 +1,7 @@
 // src/distributions/student-t.ts
 // Location-scale Student-t: fat-tailed returns. The finance staple for
 // modeling asset returns where Normal underestimates tail risk.
-//   X = base + scale·T(ν),  scale = base·spread
+//   X = base + scale·T(ν),  scale = |base|·spread
 // Variance is finite for ν > 2: Var = scale²·ν/(ν−2).
 import type { DistributionDef, Point, RngFn } from '../types';
 import { logGamma, regularizedIncompleteBeta } from '../math/special';
@@ -43,6 +43,7 @@ export function studentTICDF(p: number, df: number): number {
 }
 
 export function studentTCurvePoints(loc: number, scale: number, df: number, n = 60): Point[] {
+	if (!(scale > 0)) return [{ x: loc, y: 1 }];
 	const lo = loc - 6 * scale;
 	const hi = loc + 6 * scale;
 	return Array.from({ length: n }, (_, i) => {
@@ -61,24 +62,24 @@ export const studentTDef: DistributionDef = {
 		{ key: 'df', label: 'Tails (ν)', hint: 'Degrees of freedom — lower = fatter tails. Variance infinite below 2.', default: () => 5, min: 2.1, max: 200, step: 0.5, format: 'absolute' },
 	],
 	sample(params, base, rng) {
-		const scale = base * (params.spread ?? 0.1);
+		const scale = Math.abs(base * (params.spread ?? 0.1));
 		return base + scale * sampleStudentT(params.df ?? 5, rng);
 	},
 	pdf(x, params, base) {
-		const scale = base * (params.spread ?? 0.1);
+		const scale = Math.abs(base * (params.spread ?? 0.1));
 		if (scale <= 0) return x === base ? 1 : 0;
 		return studentTPDF((x - base) / scale, params.df ?? 5) / scale;
 	},
 	cdf(x, params, base) {
-		const scale = base * (params.spread ?? 0.1);
+		const scale = Math.abs(base * (params.spread ?? 0.1));
 		if (scale <= 0) return x < base ? 0 : 1;
 		return studentTCDF((x - base) / scale, params.df ?? 5);
 	},
 	curve(params, base) {
-		return studentTCurvePoints(base, base * (params.spread ?? 0.1), params.df ?? 5);
+		return studentTCurvePoints(base, Math.abs(base * (params.spread ?? 0.1)), params.df ?? 5);
 	},
 	icdf(p, params, base) {
-		const scale = base * (params.spread ?? 0.1);
+		const scale = Math.abs(base * (params.spread ?? 0.1));
 		return base + scale * studentTICDF(p, params.df ?? 5);
 	},
 };

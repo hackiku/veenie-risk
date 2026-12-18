@@ -88,6 +88,10 @@ export function normalCurvePoints(mean: number, std: number, n = 60): Point[] {
 	});
 }
 
+/** σ = |base|·spread: spread is a coefficient of variation, so a negative
+ *  base (a cost, a loss) must still give a positive standard deviation. */
+const sd = (spread: number | undefined, base: number) => Math.abs(base * (spread ?? 0.1));
+
 export const normalDef: DistributionDef = {
 	id: 'normal',
 	label: 'Normal',
@@ -106,18 +110,18 @@ export const normalDef: DistributionDef = {
 		},
 	],
 	sample(params, base, rng) {
-		return sampleNormal(base, base * (params.spread ?? 0.1), rng);
+		return sampleNormal(base, sd(params.spread, base), rng);
 	},
 	pdf(x, params, base) {
-		return normalPDF(x, base, base * (params.spread ?? 0.1));
+		return normalPDF(x, base, sd(params.spread, base));
 	},
 	cdf(x, params, base) {
-		return normalCDF(x, base, base * (params.spread ?? 0.1));
+		return normalCDF(x, base, sd(params.spread, base));
 	},
 	curve(params, base) {
-		return normalCurvePoints(base, base * (params.spread ?? 0.1));
+		return normalCurvePoints(base, sd(params.spread, base));
 	},
 	icdf(p, params, base) {
-		return normalICDF(p, base, base * (params.spread ?? 0.1));
+		return normalICDF(p, base, sd(params.spread, base));
 	},
 };

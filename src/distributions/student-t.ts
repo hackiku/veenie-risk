@@ -52,6 +52,9 @@ export function studentTCurvePoints(loc: number, scale: number, df: number, n = 
 	});
 }
 
+/** ν must be > 0; clamp instead of returning NaN for bad input. */
+const nu = (df: number | undefined) => Math.max(0.1, df ?? 5);
+
 export const studentTDef: DistributionDef = {
 	id: 'student-t',
 	label: 'Student-t',
@@ -63,23 +66,23 @@ export const studentTDef: DistributionDef = {
 	],
 	sample(params, base, rng) {
 		const scale = Math.abs(base * (params.spread ?? 0.1));
-		return base + scale * sampleStudentT(params.df ?? 5, rng);
+		return base + scale * sampleStudentT(nu(params.df), rng);
 	},
 	pdf(x, params, base) {
 		const scale = Math.abs(base * (params.spread ?? 0.1));
 		if (scale <= 0) return x === base ? 1 : 0;
-		return studentTPDF((x - base) / scale, params.df ?? 5) / scale;
+		return studentTPDF((x - base) / scale, nu(params.df)) / scale;
 	},
 	cdf(x, params, base) {
 		const scale = Math.abs(base * (params.spread ?? 0.1));
 		if (scale <= 0) return x < base ? 0 : 1;
-		return studentTCDF((x - base) / scale, params.df ?? 5);
+		return studentTCDF((x - base) / scale, nu(params.df));
 	},
 	curve(params, base) {
-		return studentTCurvePoints(base, Math.abs(base * (params.spread ?? 0.1)), params.df ?? 5);
+		return studentTCurvePoints(base, Math.abs(base * (params.spread ?? 0.1)), nu(params.df));
 	},
 	icdf(p, params, base) {
 		const scale = Math.abs(base * (params.spread ?? 0.1));
-		return base + scale * studentTICDF(p, params.df ?? 5);
+		return base + scale * studentTICDF(p, nu(params.df));
 	},
 };

@@ -17,6 +17,7 @@ export function sampleLogNormal(mean: number, std: number, rng: RngFn): number {
 export function logNormalPDF(x: number, mean: number, std: number): number {
 	if (x <= 0 || mean <= 0) return 0;
 	const { mu, sigma } = muSigma(mean, std);
+	if (!(sigma > 0)) return x === mean ? 1 : 0; // degenerate (spread 0), like normalPDF
 	const lnx = Math.log(x);
 	return Math.exp(-0.5 * ((lnx - mu) / sigma) ** 2) / (x * sigma * Math.sqrt(2 * Math.PI));
 }

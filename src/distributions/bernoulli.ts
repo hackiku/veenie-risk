@@ -28,6 +28,10 @@ function clampP(v: number): number {
 	return Math.max(0.01, Math.min(0.99, v));
 }
 
+/** User p clamped to [0, 1]; default derived from base. */
+const prob = (p: number | undefined, base: number) =>
+	p === undefined ? clampP(base) : Math.min(1, Math.max(0, p));
+
 export const bernoulliDef: DistributionDef = {
 	id: 'bernoulli',
 	label: 'Bernoulli',
@@ -47,19 +51,19 @@ export const bernoulliDef: DistributionDef = {
 		},
 	],
 	sample(params, base, rng) {
-		return sampleBernoulli(params.p ?? clampP(base), rng);
+		return sampleBernoulli(prob(params.p, base), rng);
 	},
 	pdf(x, params, base) {
-		return bernoulliPMF(Math.round(x), params.p ?? clampP(base));
+		return bernoulliPMF(Math.round(x), prob(params.p, base));
 	},
 	cdf(x, params, base) {
-		return bernoulliCDF(Math.floor(x), params.p ?? clampP(base));
+		return bernoulliCDF(Math.floor(x), prob(params.p, base));
 	},
 	curve(params, base) {
-		return bernoulliCurvePoints(params.p ?? clampP(base));
+		return bernoulliCurvePoints(prob(params.p, base));
 	},
 	icdf(p, params, base) {
-		const probSuccess = params.p ?? clampP(base);
+		const probSuccess = prob(params.p, base);
 		return p <= 1 - probSuccess ? 0 : 1;
 	},
 };

@@ -50,6 +50,10 @@ export function discreteUniformCurvePoints(min: number, max: number): Point[] {
 	const n = hi - lo + 1;
 	if (n <= 0) return [];
 	const p = 1 / n;
+	// Wide ranges: one flat block instead of 4 points per integer.
+	if (n > 200) return [
+		{ x: lo - 0.5, y: 0 }, { x: lo - 0.5, y: p }, { x: hi + 0.5, y: p }, { x: hi + 0.5, y: 0 },
+	];
 	const points: Point[] = [];
 	for (let k = lo; k <= hi; k++) {
 		points.push({ x: k - 0.4, y: 0 });

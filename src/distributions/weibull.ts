@@ -18,7 +18,8 @@ export function weibullPDF(x: number, shape: number, scale: number): number {
 	if (shape <= 0 || scale <= 0 || x < 0) return 0;
 	if (x === 0) return shape < 1 ? Infinity : shape === 1 ? 1 / scale : 0;
 	const t = x / scale;
-	return (shape / scale) * Math.pow(t, shape - 1) * Math.exp(-Math.pow(t, shape));
+	// log space: t^(k−1) alone overflows for large k
+	return Math.exp(Math.log(shape / scale) + (shape - 1) * Math.log(t) - Math.pow(t, shape));
 }
 
 export function weibullCDF(x: number, shape: number, scale: number): number {
@@ -51,6 +52,9 @@ export function weibullCurvePoints(shape: number, scale: number, n = 60): Point[
 	});
 }
 
+/** Below ~0.05, Γ(1 + 1/k) overflows the mean anchor; clamp. */
+const MIN_SHAPE = 0.05;
+
 export const weibullDef: DistributionDef = {
 	id: 'weibull',
 	label: 'Weibull',
@@ -61,27 +65,27 @@ export const weibullDef: DistributionDef = {
 	],
 	sample(params, base, rng) {
 		if (base <= 0) return 0;
-		const k = params.shape ?? 2;
+		const k = Math.max(MIN_SHAPE, params.shape ?? 2);
 		return sampleWeibull(k, weibullScaleForMean(base, k), rng);
 	},
 	pdf(x, params, base) {
 		if (base <= 0) return 0;
-		const k = params.shape ?? 2;
+		const k = Math.max(MIN_SHAPE, params.shape ?? 2);
 		return weibullPDF(x, k, weibullScaleForMean(base, k));
 	},
 	cdf(x, params, base) {
 		if (base <= 0) return x >= 0 ? 1 : 0;
-		const k = params.shape ?? 2;
+		const k = Math.max(MIN_SHAPE, params.shape ?? 2);
 		return weibullCDF(x, k, weibullScaleForMean(base, k));
 	},
 	curve(params, base) {
 		if (base <= 0) return [];
-		const k = params.shape ?? 2;
+		const k = Math.max(MIN_SHAPE, params.shape ?? 2);
 		return weibullCurvePoints(k, weibullScaleForMean(base, k));
 	},
 	icdf(p, params, base) {
 		if (base <= 0) return 0;
-		const k = params.shape ?? 2;
+		const k = Math.max(MIN_SHAPE, params.shape ?? 2);
 		return weibullICDF(p, k, weibullScaleForMean(base, k));
 	},
 };

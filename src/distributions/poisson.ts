@@ -40,6 +40,7 @@ function logFactorial(n: number): number {
 
 export function poissonPMF(k: number, lambda: number): number {
 	if (k < 0 || !Number.isInteger(k)) return 0;
+	if (!(lambda > 0)) return k === 0 ? 1 : 0;
 	return Math.exp(k * Math.log(lambda) - lambda - logFactorial(k));
 }
 
@@ -57,8 +58,11 @@ export function poissonCDF(x: number, lambda: number): number {
 }
 
 export function poissonCurvePoints(lambda: number): Point[] {
-	const kMax = Math.ceil(lambda + 4 * Math.sqrt(lambda) + 2);
-	return Array.from({ length: kMax + 1 }, (_, k) => ({ x: k, y: poissonPMF(k, lambda) }));
+	// ±4σ window (was 0 … λ+4σ: a million points for λ = 1e6)
+	const sd = Math.sqrt(Math.max(0, lambda));
+	const kMin = Math.max(0, Math.floor(lambda - 4 * sd - 2));
+	const kMax = Math.ceil(Math.max(0, lambda) + 4 * sd + 2);
+	return Array.from({ length: kMax - kMin + 1 }, (_, i) => ({ x: kMin + i, y: poissonPMF(kMin + i, lambda) }));
 }
 
 /** Poisson quantile: binary search on the exact CDF. Robust for any λ. */

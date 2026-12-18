@@ -46,6 +46,9 @@ export function negBinomialCurvePoints(r: number, p: number): Point[] {
 	return Array.from({ length: kMax + 1 }, (_, k) => ({ x: k, y: negBinomialPMF(k, r, p) }));
 }
 
+/** r must be > 0; tiny values are clamped rather than producing NaN. */
+const MIN_R = 1e-3;
+
 export const negBinomialDef: DistributionDef = {
 	id: 'negative-binomial',
 	label: 'Neg. Binomial',
@@ -57,23 +60,23 @@ export const negBinomialDef: DistributionDef = {
 		{ key: 'p', label: 'Probability', hint: 'Default targets mean ≈ base: p = r/(r+base)', default: base => clampP(5 / (5 + Math.max(0, base))), min: 0.001, max: 0.999, step: 0.001, format: 'absolute' },
 	],
 	sample(params, base, rng) {
-		const r = params.r ?? 5;
+		const r = Math.max(MIN_R, params.r ?? 5);
 		return sampleNegBinomial(r, clampP(params.p ?? r / (r + Math.max(0, base))), rng);
 	},
 	pdf(x, params, base) {
-		const r = params.r ?? 5;
+		const r = Math.max(MIN_R, params.r ?? 5);
 		return negBinomialPMF(Math.round(x), r, clampP(params.p ?? r / (r + Math.max(0, base))));
 	},
 	cdf(x, params, base) {
-		const r = params.r ?? 5;
+		const r = Math.max(MIN_R, params.r ?? 5);
 		return negBinomialCDF(x, r, clampP(params.p ?? r / (r + Math.max(0, base))));
 	},
 	curve(params, base) {
-		const r = params.r ?? 5;
+		const r = Math.max(MIN_R, params.r ?? 5);
 		return negBinomialCurvePoints(r, clampP(params.p ?? r / (r + Math.max(0, base))));
 	},
 	icdf(prob, params, base) {
-		const r = params.r ?? 5;
+		const r = Math.max(MIN_R, params.r ?? 5);
 		return negBinomialICDF(prob, r, clampP(params.p ?? r / (r + Math.max(0, base))));
 	},
 };

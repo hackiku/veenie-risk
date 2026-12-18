@@ -20,7 +20,7 @@ export function sampleParetoRaw(xm: number, alpha: number, rng: RngFn): number {
 
 export function paretoPDF(x: number, xm: number, alpha: number): number {
 	if (x < xm || xm <= 0 || alpha <= 0) return 0;
-	return alpha * Math.pow(xm, alpha) / Math.pow(x, alpha + 1);
+	return (alpha / x) * Math.pow(xm / x, alpha); // ratio form: no overflow at large α
 }
 
 export function paretoCDF(x: number, xm: number, alpha: number): number {

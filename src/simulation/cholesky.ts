@@ -43,26 +43,53 @@ export interface CholeskyRepairResult {
  * Cholesky with automatic repair. If the user-entered correlation matrix is
  * not positive-definite (a very common state when hand-editing pairwise
  * correlations), shrink it toward the identity — C' = (1−λ)C + λI — with
- * progressively larger λ until it factors. This preserves the SIGN and
- * relative ordering of every correlation while making the matrix feasible,
- * which beats silently dropping correlation entirely.
+ * the smallest λ (to within ~1e-3 relative) that makes it factor. This
+ * preserves the SIGN and relative ordering of every correlation while making
+ * the matrix feasible, which beats silently dropping correlation entirely.
+ *
+ * For any symmetric matrix with unit diagonal some λ < 1 always works, so
+ * `L` is only null if the input contains non-finite values.
  */
 export function choleskyWithRepair(matrix: number[][]): CholeskyRepairResult {
 	const direct = cholesky(matrix);
 	if (direct) return { L: direct, shrinkage: 0 };
 
 	const n = matrix.length;
-	const lambdas = [1e-10, 1e-8, 1e-6, 1e-4, 1e-3, 0.01, 0.05, 0.1, 0.2, 0.35, 0.5];
-	for (const lam of lambdas) {
-		const repaired: number[][] = Array.from({ length: n }, (_, i) =>
-			Array.from({ length: n }, (_, j) =>
-				i === j ? 1 : (1 - lam) * matrix[i][j]
+	const shrink = (lam: number) =>
+		cholesky(
+			Array.from({ length: n }, (_, i) =>
+				Array.from({ length: n }, (_, j) => (i === j ? 1 : (1 - lam) * matrix[i][j]))
 			)
 		);
-		const L = cholesky(repaired);
-		if (L) return { L, shrinkage: lam };
+
+	// Coarse scan for the first feasible λ (cheap, keeps tiny repairs tiny).
+	const grid = [1e-10, 1e-8, 1e-6, 1e-4, 1e-3, 0.01, 0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.95, 0.99, 0.999];
+	let lo = 0;
+	let hi = -1;
+	let L: number[][] | null = null;
+	for (const lam of grid) {
+		L = shrink(lam);
+		if (L) { hi = lam; break; }
+		lo = lam;
 	}
-	return { L: null, shrinkage: 1 };
+	if (hi < 0) {
+		// Still infeasible at λ = 0.999: bisect toward 1 (λ = 1 is the identity).
+		hi = 1;
+		L = null;
+		for (let i = 0; i < 60 && !L; i++) {
+			const lam = 1 - (1 - lo) / 2;
+			const cand = shrink(lam);
+			if (cand) { hi = lam; L = cand; } else lo = lam;
+		}
+		if (!L) return { L: null, shrinkage: 1 };
+	}
+	// Refine between the last infeasible and first feasible λ.
+	for (let i = 0; i < 30 && hi - lo > 1e-3 * hi; i++) {
+		const mid = 0.5 * (lo + hi);
+		const cand = shrink(mid);
+		if (cand) { hi = mid; L = cand; } else lo = mid;
+	}
+	return { L, shrinkage: hi };
 }
 
 /** Forward substitution: solve L·x = b for lower-triangular L. */

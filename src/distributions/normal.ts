@@ -72,10 +72,12 @@ export function normalICDF(p: number, mean: number, std: number): number {
 		z = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
 	}
 
-	// One Halley step: pushes 1e-9 → machine precision.
+	// One Halley step: pushes 1e-9 → machine precision. Skipped when
+	// exp(z²/2) overflows (p below ~1e-300), where Acklam is already the
+	// best double-precision answer.
 	const e = 0.5 * erfc(-z / Math.SQRT2) - p;
 	const u = e * SQRT_2PI * Math.exp((z * z) / 2);
-	z = z - u / (1 + (z * u) / 2);
+	if (Number.isFinite(u)) z = z - u / (1 + (z * u) / 2);
 
 	return mean + z * std;
 }

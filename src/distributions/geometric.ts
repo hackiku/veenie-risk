@@ -15,15 +15,19 @@ export function geometricPMF(k: number, p: number): number {
 export function geometricCDF(x: number, p: number): number {
 	const k = Math.floor(x);
 	if (k < 1) return 0;
-	return 1 - Math.pow(1 - p, k);
+	return -Math.expm1(k * Math.log1p(-p));
 }
 
 /** Closed-form quantile: smallest k ≥ 1 with 1 − (1−p)^k ≥ u. */
 export function geometricICDF(u: number, p: number): number {
 	if (u <= 0) return 1;
 	if (u >= 1) return Infinity;
-	const k = Math.ceil(Math.log(1 - u) / Math.log(1 - p));
-	return Math.max(1, k);
+	let k = Math.max(1, Math.ceil(Math.log1p(-u) / Math.log1p(-p)));
+	// The log ratio can land a hair off an integer at the CDF jump points;
+	// nudge k so it is exactly the smallest k with CDF(k) ≥ u.
+	while (k > 1 && geometricCDF(k - 1, p) >= u) k--;
+	while (geometricCDF(k, p) < u) k++;
+	return k;
 }
 
 export function sampleGeometric(p: number, rng: RngFn): number {

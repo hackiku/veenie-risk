@@ -4,7 +4,9 @@ import type { SimStats, HistBin } from '../types';
 export function percentile(sorted: number[], p: number): number {
 	if (!sorted.length) return 0;
 	if (sorted.length === 1) return sorted[0];
-	const idx = Math.max(0, (p / 100) * (sorted.length - 1));
+	// Linear interpolation between closest ranks (Excel PERCENTILE.INC);
+	// p is clamped to [0, 100].
+	const idx = Math.min(1, Math.max(0, p / 100)) * (sorted.length - 1);
 	const lo = Math.floor(idx);
 	const hi = Math.min(Math.ceil(idx), sorted.length - 1);
 	return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);

@@ -11,7 +11,7 @@ export function weibullScaleForMean(mean: number, shape: number): number {
 
 export function sampleWeibull(shape: number, scale: number, rng: RngFn): number {
 	if (shape <= 0 || scale <= 0) return 0;
-	return scale * Math.pow(-Math.log(1 - rng()), 1 / shape);
+	return scale * Math.pow(-Math.log1p(-rng()), 1 / shape);
 }
 
 export function weibullPDF(x: number, shape: number, scale: number): number {
@@ -24,13 +24,13 @@ export function weibullPDF(x: number, shape: number, scale: number): number {
 export function weibullCDF(x: number, shape: number, scale: number): number {
 	if (shape <= 0 || scale <= 0) return x >= 0 ? 1 : 0;
 	if (x <= 0) return 0;
-	return 1 - Math.exp(-Math.pow(x / scale, shape));
+	return -Math.expm1(-Math.pow(x / scale, shape));
 }
 
 export function weibullICDF(p: number, shape: number, scale: number): number {
 	if (shape <= 0 || scale <= 0 || p <= 0) return 0;
 	if (p >= 1) return Infinity;
-	return scale * Math.pow(-Math.log(1 - p), 1 / shape);
+	return scale * Math.pow(-Math.log1p(-p), 1 / shape);
 }
 
 export function weibullMoments(shape: number, scale: number) {

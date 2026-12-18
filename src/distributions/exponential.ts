@@ -5,7 +5,7 @@ import type { DistributionDef, Point, RngFn } from '../types';
 
 export function sampleExponential(mean: number, rng: RngFn): number {
 	if (mean <= 0) return 0;
-	return -mean * Math.log(1 - rng());
+	return -mean * Math.log1p(-rng());
 }
 
 export function exponentialPDF(x: number, mean: number): number {
@@ -16,14 +16,14 @@ export function exponentialPDF(x: number, mean: number): number {
 export function exponentialCDF(x: number, mean: number): number {
 	if (mean <= 0) return x >= 0 ? 1 : 0;
 	if (x <= 0) return 0;
-	return 1 - Math.exp(-x / mean);
+	return -Math.expm1(-x / mean);
 }
 
 export function exponentialICDF(p: number, mean: number): number {
 	if (mean <= 0) return 0;
 	if (p <= 0) return 0;
 	if (p >= 1) return Infinity;
-	return -mean * Math.log(1 - p);
+	return -mean * Math.log1p(-p);
 }
 
 export function exponentialCurvePoints(mean: number, n = 60): Point[] {

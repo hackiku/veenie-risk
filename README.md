@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@veenie/risk?color=fe4100&labelColor=171d27)](https://www.npmjs.com/package/@veenie/risk)
 [![license](https://img.shields.io/npm/l/@veenie/risk?color=fe4100&labelColor=171d27)](LICENSE)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/@veenie/risk?color=fe4100&labelColor=171d27)](https://bundlephobia.com/package/@veenie/risk)
-[![tests](https://img.shields.io/badge/tests-140%20passing-171d27?color=fe4100&labelColor=171d27)](tests)
+[![tests](https://img.shields.io/badge/tests-200%20passing-171d27?color=fe4100&labelColor=171d27)](tests)
 
 A dependency-free Monte Carlo & Latin Hypercube risk simulation engine in TypeScript. **17 probability distributions**, Iman–Conover rank correlation (the [@RISK](https://lumivero.com/products/at-risk/) method), machine-precision quantile functions, and finance statistics (VaR, CVaR, tornado sensitivity) — in one small package with zero runtime dependencies.
 
@@ -131,11 +131,11 @@ Each one implements `sample`, `pdf`, `cdf`, and `icdf` — the CDF being availab
 
 ## What's under the hood
 
-- **RNG**: Mulberry32 with djb2 string-seed hashing. Same seed → bit-identical results, forever. No global state anywhere (v0.1 had a Box–Muller cache that broke this — see changelog).
-- **Special functions** (`src/math/special.ts`): Lanczos log-gamma, regularized incomplete gamma (series + continued fraction) and incomplete beta to ~1e-15. Normal CDF via erfc is accurate to machine precision *including relative accuracy deep in the tails* (Φ(−8) good to 6+ digits), normal ICDF is Acklam's algorithm plus one Halley refinement step.
+- **RNG**: Mulberry32 with djb2 string-seed hashing. Same seed → bit-identical results. No global state anywhere (v0.1 had a Box–Muller cache that broke this). An empty seed uses `Math.random` (unseeded).
+- **Special functions** (`src/math/special.ts`): log-gamma (Lanczos g=7 below 15, Stirling above, ~1e-15), regularized incomplete gamma (series + continued fraction; Temme's uniform asymptotic expansion for shape ≥ 500 near the mean, so Poisson/Gamma stay exact at λ = 1e6) and incomplete beta. Incomplete gamma is checked against mpmath to ≤ 5e-12 relative error on the smaller tail. Normal CDF via erfc is accurate to machine precision *including relative accuracy deep in the tails* (Φ(−8) good to 6+ digits), normal ICDF is Acklam's algorithm plus one Halley refinement step.
 - **Correlation**: Gaussian copula (NORTA) via Cholesky, with automatic repair of non-positive-definite matrices (shrink toward identity, warn with the shrinkage %). Or Iman–Conover rank reordering, which permutes rather than transforms — marginals and LHS stratification survive exactly.
 - **Spearman↔Pearson**: `correlationInput: 'spearman'` converts via the exact Gaussian-copula relation ρ = 2·sin(πρₛ/6).
-- **Tests**: 140 tests, 40k+ assertions. Every distribution is pinned to closed-form analytic moments, round-tripped through CDF∘ICDF on a 999-point grid, and its PDF numerically integrated back to 1.
+- **Tests**: 200 tests. Every distribution is pinned to closed-form analytic moments, round-tripped through CDF∘ICDF on a 999-point grid, and its PDF numerically integrated back to 1.
 
 ## Quirks & conventions (read before shipping on top of this)
 
@@ -143,9 +143,13 @@ Each one implements `sample`, `pdf`, `cdf`, and `icdf` — the CDF being availab
 - **Discrete quantiles** use the standard right-continuous inverse: `icdf(p)` returns the smallest integer k with CDF(k) ≥ p.
 - **Probabilities are clamped** to [1e-12, 1−1e-12] before inverse transforms, so unbounded distributions never return ±Infinity from the sampler. `normalICDF(0)` directly still returns −Infinity, as it should.
 - **Seed streams changed in 0.2.0.** Same seed gives different (but distributionally identical) samples than 0.1.x, because the copula path now consumes uniforms via inverse transform instead of polar sampling. Statistical results are equivalent; exact sample values are not. Pin 0.1.x if you froze golden outputs.
-- **Non-PD correlation matrices are repaired, not dropped.** 0.1.x silently fell back to independent sampling; 0.2.0 shrinks the matrix toward identity just enough to factor, and warns.
+- **Non-PD correlation matrices are repaired, not dropped.** 0.1.x silently fell back to independent sampling; 0.2.0+ shrinks the matrix toward identity — C' = (1−λ)C + λI with the smallest feasible λ — and warns with λ. (Before 0.3.0 the search stopped at λ = 0.5, so strongly negative blocks could still fall back to independence.)
 - **Correlation matrices are symmetrized** (upper/lower averaged) and off-diagonals clamped to ±0.9999 before use.
-- **Base-anchoring edge cases**: `pareto` requires α > 1 (else the mean doesn't exist — the param floor enforces this), `student-t` requires df > 2 for the spread to mean what you think it means.
+- **Base-anchoring edge cases**: `pareto` requires α > 1 (else the mean doesn't exist — values below are clamped to 1.0001), `student-t` requires df > 2 for the spread to mean what you think it means.
+- **Negative bases**: `normal` and `student-t` use |base|·spread as the scale, so a cost of −100 with spread 0.1 is N(−100, 10). Default bounds for `triangular`, `uniform`, `pert` and `discrete-uniform` are sign-safe, and all four accept min/max in either order (the mode is clamped into the range). The positive-only distributions (`lognormal`, `gamma`, `weibull`, `pareto`, `exponential`) return a point mass at 0 for base ≤ 0.
+- **Out-of-domain params are clamped, not NaN**: e.g. Bernoulli p to [0, 1], Student-t df ≥ 0.1, Weibull shape ≥ 0.05, Neg. Binomial r ≥ 0.001.
+- **`skewness` / `kurtosis` are population moments; `kurtosis` is EXCESS kurtosis** (normal → 0), matching `computeStats`. Excel's `SKEW`/`KURT` apply small-sample corrections and will differ slightly for small n.
+- **Seed streams in 0.3.0** are identical to 0.2.x for the first ~4.9M random draws of a run; after that they differ, because 0.2.x let the Mulberry32 state lose integer precision (a bug). Results that relied on the repaired correlation shrinkage or on the fixes above will also differ.
 
 ## Why this exists
 
